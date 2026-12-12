@@ -1,5 +1,5 @@
 //! A CodeWarrior C++ symbol demangler.
-//! 
+//!
 //! # Usage
 //! ```
 //! use cwdemangle::{demangle, DemangleOptions};
@@ -29,7 +29,9 @@ pub struct DemangleOptions {
 }
 
 impl Default for DemangleOptions {
-    fn default() -> Self { DemangleOptions { omit_empty_parameters: true, mw_extensions: false } }
+    fn default() -> Self {
+        DemangleOptions { omit_empty_parameters: true, mw_extensions: false }
+    }
 }
 
 fn parse_qualifiers(mut str: &str) -> (String, String, &str) {
@@ -188,6 +190,16 @@ fn demangle_arg<'a>(
         result += post.as_str();
         return Some((result, String::new(), rest));
     }
+    // Handle address-of template arguments
+    if let Some(rest) = str.strip_prefix('&') {
+        let end = rest.find(',').unwrap_or(rest.len());
+        let name = &rest[..end];
+        result.push('&');
+        result.push_str(name);
+        result += post.as_str();
+        return Some((result, String::new(), &rest[end..]));
+    }
+
     let mut is_member = false;
     let mut const_member = false;
     if str.starts_with('M') {
@@ -514,6 +526,10 @@ mod tests {
                 "<wchar_t, rstl::char_traits<wchar_t>, rstl::rmemory_allocator>".to_string()
             ))
         );
+        assert_eq!(
+            demangle_template_args("GLBaseAPI_t<6APIWII,&APIWIIName>", &options),
+            Some(("GLBaseAPI_t", "<APIWII, &APIWIIName>".to_string()))
+        )
     }
 
     #[test]
